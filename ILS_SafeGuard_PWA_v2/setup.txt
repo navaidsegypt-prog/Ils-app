@@ -1,0 +1,10 @@
+إعداد السجل المشترك (مرة واحدة):
+1) من حساب Gmail الجديد افتح sheets.new ثم من القايمة: Extensions > Apps Script
+2) امسح الكود اللي موجود والصق محتوى ملف Code.gs
+3) غيّر كلمة السر في أول سطر (PW) لكلمة سر قوية، واحفظ
+4) Deploy > New deployment > النوع Web app
+   Execute as: Me  |  Who has access: Anyone
+   اضغط Deploy ووافق على الصلاحيات، وانسخ الرابط (آخره /exec)
+5) في التطبيق: Log > اكتب اسمك + الرابط + كلمة السر > حفظ الإعدادات
+6) كل واحد من الأربعة يعمل نفس الخطوة 5 بنفس الرابط وكلمة السر واسمه هو
+ملحوظة: لو عدّلت Code.gs بعد كده لازم تعمل Deploy > Manage deployments > Edit > New version.
