@@ -557,6 +557,7 @@ tr.grp td:last-child{border-left:2px solid var(--gf)}
 
 <section id="log"><div class="stack">
 <div class="card lgf"><h3>إعدادات السجل</h3>
+<label class="cl">عندك رابط دعوة؟ الصقه هنا</label><input id="lgJoin" type="text" dir="ltr" placeholder="الصق رابط الدعوة أو الرسالة كلها"><button class="chip-btn" id="lgJoinBtn" style="margin-bottom:12px">تفعيل الدعوة</button>
 <label class="cl">اسمك (بيظهر في السجل)</label><input id="lgUser" type="text" placeholder="مثال: أحمد">
 <label class="cl">رابط Google Apps Script</label><input id="lgUrl" type="url" dir="ltr" placeholder="https://script.google.com/macros/s/.../exec">
 <label class="cl">كلمة السر المشتركة</label><input id="lgPw" type="password" dir="ltr">
@@ -1437,7 +1438,7 @@ $('inE').value = (653820).toFixed(2); $('inN').value = (823408).toFixed(2);
 const LS=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}},SV=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const $$=id=>document.getElementById(id),num=Number,toast=m=>{if(typeof showToast==='function')showToast(m)};
 let CFG=Object.assign({user:'',url:'',pw:'',mode:'manual',range:1,sp:0,se:0},LS('ils_cfg',{}));
-let P=new Map(),G=new Map(),EV=[],ready=false,busy=false,status='',timer=null,cur={id:null,key:''},draft={note:'',rev:false},shown=100,LV=null;
+let pc={t:0,n:0},P=new Map(),G=new Map(),EV=[],ready=false,busy=false,status='',timer=null,cur={id:null,key:''},draft={note:'',rev:false},shown=100,LV=null;
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const tsn=t=>{const n=typeof t==='number'?t:new Date(t).getTime();return isNaN(n)?0:n};
 const fd=t=>new Date(tsn(t)).toLocaleString('en-GB',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
@@ -1447,7 +1448,7 @@ const normP=o=>({id:String(o.id),ts:o.ts,user:o.user==null?'':String(o.user),E:n
 const normE=o=>{let p=o.pts;if(typeof p==='string'){try{p=JSON.parse(p||'[]')}catch(e){p=[]}}return{id:String(o.id),ts:o.ts,user:o.user||'',type:o.type||'',title:o.title||'',text:o.text||'',pts:Array.isArray(p)?p:[],del:num(o.del)||0,upd:num(o.upd)||tsn(o.ts)}};
 // ---- IndexedDB ----
 const idb=new Promise((rs,rj)=>{const r=indexedDB.open('ils3',1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('pts',{keyPath:'id'});d.createObjectStore('evs',{keyPath:'id'})};r.onsuccess=()=>rs(r.result);r.onerror=()=>rj(r.error)});
-const put=(st,a)=>idb.then(d=>new Promise((rs,rj)=>{const t=d.transaction(st,'readwrite'),s=t.objectStore(st);a.forEach(x=>s.put(x));t.oncomplete=rs;t.onerror=()=>rj(t.error)}));
+const put=(st,a)=>{pc.t=0;return idb.then(d=>new Promise((rs,rj)=>{const t=d.transaction(st,'readwrite'),s=t.objectStore(st);a.forEach(x=>s.put(x));t.oncomplete=rs;t.onerror=()=>rj(t.error)}))};
 const all=st=>idb.then(d=>new Promise((rs,rj)=>{const q=d.transaction(st).objectStore(st).getAll();q.onsuccess=()=>rs(q.result);q.onerror=()=>rj(q.error)}));
 // ---- الفهرس المكاني (بحث سريع عن النقط القريبة) ----
 const gk=(E,N)=>Math.floor(E/50)+','+Math.floor(N/50);
@@ -1492,7 +1493,7 @@ async function merge(r){const np=[],ne=[];
 const logOn=()=>$$('log').classList.contains('on');
 function sline(){const el=$$('syncLine');if(!el)return;
  if(!CFG.url||!CFG.pw){el.className='muted sl warn';el.textContent='⚠ السجل المشترك مش مفعّل — افتح Log';return}
- const pend=[...P.values()].filter(x=>!x.synced).length+EV.filter(x=>!x.synced).length,m=CFG.ls?Math.floor((Date.now()-CFG.ls)/6e4):-1,old=m<0||m>60;
+ if(Date.now()-pc.t>1500)pc={t:Date.now(),n:[...P.values()].filter(x=>!x.synced).length+EV.filter(x=>!x.synced).length};const pend=pc.n,m=CFG.ls?Math.floor((Date.now()-CFG.ls)/6e4):-1,old=m<0||m>60;
  const t=m<0?'لسه ما اتزامنش':'آخر مزامنة: '+(m<1?'دلوقتي':m<60?'من '+m+' دقيقة':m<1440?'من '+Math.floor(m/60)+' ساعة':'من '+Math.floor(m/1440)+' يوم');
  el.className='muted sl'+(old||pend||!navigator.onLine?' warn':'');el.textContent=(old?'⚠ ':'☁ ')+t+(pend?' · ⏳ '+pend+' لسه ما اترفعتش':'')+(navigator.onLine?'':' · أوفلاين')}
 function stat(){const s=$$('lgStat');if(s)s.textContent=status}
@@ -1590,15 +1591,16 @@ $$('dupBox').addEventListener('click',e=>{const b=e.target.closest('button');if(
 ['input','change'].forEach(t=>$$('dupBox').addEventListener(t,e=>{if(e.target.id==='dpNote')draft.note=e.target.value;if(e.target.id==='dpRev')draft.rev=e.target.checked}));
 const b64=s=>btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 $$('lgInv').onclick=async()=>{if(!CFG.url||!CFG.pw){toast('فعّل السجل الأول (الرابط وكلمة السر) واضغط حفظ');return}
- const text='انضم لسجل ILS SafeGuard 👇\nافتح الرابط، وبعدها اكتب اسمك في Log واضغط حفظ الإعدادات:\n'+base()+'#join='+b64(JSON.stringify({u:CFG.url,p:CFG.pw}))+'\n(الرابط فيه كلمة السر، متبعتوش لحد تاني)';
+ const text='رابط دعوة ILS SafeGuard 👇\n(انسخه والصقه في التطبيق: Log ثم «عندك رابط دعوة؟»)\n'+base()+'#join='+b64(JSON.stringify({u:CFG.url,p:CFG.pw}))+'\n(فيه كلمة السر، متبعتوش لحد)';
  if(navigator.share){try{await navigator.share({text});return}catch(e){if(e.name==='AbortError')return}}wa(text)};
+function joinFrom(tok,ask){try{const o=JSON.parse(decodeURIComponent(escape(atob(tok.replace(/-/g,'+').replace(/_/g,'/')))));
+ if(!o||typeof o.u!=='string'||!o.p||!/^https:\/\/script\.google\.com\/(?:a\/macros\/[\w.-]+\/|macros\/)s\/[\w-]+\/exec$/.test(o.u)){toast('رابط الدعوة غير صالح');return false}
+ if(ask&&!confirm('تفعيل ربط السجل المشترك على الجهاز ده؟'))return false;
+ CFG.url=o.u;CFG.pw=String(o.p);CFG.sp=0;CFG.se=0;SV('ils_cfg',CFG);$$('lgUrl').value=CFG.url;$$('lgPw').value=CFG.pw;showSection('log');toast('اتفعّل الربط — اكتب اسمك واضغط حفظ الإعدادات');$$('lgUser').focus();banner();return true}
+ catch(e){toast('رابط الدعوة غير صالح');return false}}
+$$('lgJoinBtn').onclick=()=>{const m=($$('lgJoin').value||'').match(/#join=([\w-]+)/);if(!m){toast('مفيش رابط دعوة في النص ده');return}if(joinFrom(m[1],false))$$('lgJoin').value=''};
 function hashCmd(){const h=location.hash;if(!h||h.length<3)return;let m;
- if(m=h.match(/^#join=([\w-]+)$/)){history.replaceState(null,'',location.pathname+location.search);
-  try{const o=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')))));
-   if(!o||typeof o.u!=='string'||!o.p||!/^https:\/\/script\.google\.com\/(?:a\/macros\/[\w.-]+\/|macros\/)s\/[\w-]+\/exec$/.test(o.u)){toast('رابط الدعوة غير صالح');return}
-   if(!confirm('تفعيل ربط السجل المشترك على الجهاز ده؟'))return;
-   CFG.url=o.u;CFG.pw=String(o.p);CFG.sp=0;CFG.se=0;SV('ils_cfg',CFG);$$('lgUrl').value=CFG.url;$$('lgPw').value=CFG.pw;showSection('log');toast('اتفعّل الربط — اكتب اسمك واضغط حفظ الإعدادات');$$('lgUser').focus();banner()}
-  catch(e){toast('رابط الدعوة غير صالح')}return}
+ if(m=h.match(/^#join=([\w-]+)$/)){history.replaceState(null,'',location.pathname+location.search);joinFrom(m[1],true);return}
  if(m=h.match(/^#p=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:,([\w.%+-]+))?$/)){history.replaceState(null,'',location.pathname+location.search);
   $$('inE').value=m[1];$$('inN').value=m[2];if(m[3]){const b=decodeURIComponent(m[3]);if(['Red','Purple','Blue','Ext. Purple','All'].includes(b)){autoBelt=false;setBelt(b)}}showSection('calc');refresh()}}
 window.addEventListener('hashchange',hashCmd);setTimeout(hashCmd,0);
