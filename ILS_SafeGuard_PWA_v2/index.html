@@ -386,8 +386,10 @@ tr.gf td{border-top:2px solid var(--gf)}
 tr.gl td{border-bottom:2px solid var(--gf)}
 tr.grp td:first-child{border-right:2px solid var(--gf)}
 tr.grp td:last-child{border-left:2px solid var(--gf)}
-.dup{margin:12px 0 0;padding:12px 14px;border-radius:14px;font-size:.9rem;text-align:right}.dup.warn{background:var(--sensbg);border:1px solid var(--sens)}.dup.new{background:var(--okbg);border:1px solid var(--ok)}.dup div{margin-top:4px}
-.lgi{margin-bottom:10px;display:flex;flex-direction:column;gap:4px;align-items:flex-start}.muted{color:var(--muted);font-size:.85rem}.lgf input{width:100%;padding:11px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--text);margin:4px 0 10px}
+.dup{margin:12px 0 0;padding:12px 14px;border-radius:14px;font-size:.9rem;text-align:right}.dup.warn{background:var(--sensbg);border:1px solid var(--sens)}.dup.new{background:var(--okbg);border:1px solid var(--ok)}.dup div{margin-top:4px}.dup .rev{color:#e11d48;font-weight:700}
+.dup input[type=text],.dup input:not([type]){width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);margin-bottom:8px}.dup label{display:inline-block;margin:0 6px 8px 0}
+.lgi{margin-bottom:10px;display:flex;flex-direction:column;gap:4px;align-items:flex-start}.muted{color:var(--muted);font-size:.85rem}
+.lgf input,.lgf select,.lgf textarea{width:100%;padding:11px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--text);margin:4px 0 10px;font:inherit}.lgf input[type=checkbox]{width:auto;margin:0 6px}.lgf input[type=file]{display:none}
 </style>
 <meta name="theme-color" content="#0b1322"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png">
 </head>
@@ -554,13 +556,22 @@ tr.grp td:last-child{border-left:2px solid var(--gf)}
 <section id="log"><div class="stack">
 <div class="card lgf"><h3>إعدادات السجل</h3>
 <label class="cl">اسمك (بيظهر في السجل)</label><input id="lgUser" type="text" placeholder="مثال: أحمد">
-<label class="cl">رابط Google Apps Script (للسجل المشترك)</label><input id="lgUrl" type="url" dir="ltr" placeholder="https://script.google.com/macros/s/.../exec">
+<label class="cl">رابط Google Apps Script</label><input id="lgUrl" type="url" dir="ltr" placeholder="https://script.google.com/macros/s/.../exec">
 <label class="cl">كلمة السر المشتركة</label><input id="lgPw" type="password" dir="ltr">
+<label class="cl">وضع الحفظ</label><select id="lgMode"><option value="manual">يدوي — أنا أضغط حفظ لما أحتاج</option><option value="auto">تلقائي بعد ثانيتين ونص</option></select>
+<label class="cl">نطاق تنبيه التكرار (متر، من 0.1 لـ 50)</label><input id="lgRange" type="number" min="0.1" max="50" step="0.1" dir="ltr">
 <div class="row"><button class="chip-btn" id="lgSave">حفظ الإعدادات</button><button class="chip-btn" id="lgSync">مزامنة الآن</button></div>
 <p class="muted" id="lgStat"></p></div>
-<div class="card lgf"><h3>سجل الحسابات</h3><p class="muted" id="lgCount"></p>
-<input id="lgQ" type="search" placeholder="بحث بالاسم أو المطار أو الإحداثيات"><button class="chip-btn" id="lgCsv">تصدير CSV (Excel)</button>
-<div id="logBody" style="margin-top:12px"></div></div></div></section>
+<div class="card lgf"><h3>النقط المسجلة</h3><p class="muted" id="lgCount"></p>
+<input id="lgQ" type="search" placeholder="بحث بالاسم أو المطار أو الإحداثيات أو الملاحظة"><label><input type="checkbox" id="lgRev"> المراجعة بس ⚑</label>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button class="chip-btn" id="lgCsv">تصدير CSV</button><button class="chip-btn" id="lgImp">استيراد CSV</button><input type="file" id="lgFile" accept=".csv,.txt,text/csv" style="display:none"></div>
+<div id="logBody"></div><button class="chip-btn" id="lgMore" style="display:none;margin-top:8px">عرض المزيد</button></div>
+<div class="card lgf"><h3>سجل الأحداث (Logbook)</h3>
+<select id="evType"><option>اجتماع</option><option>قرار</option><option>مراجعة</option><option>تعديل</option><option>ملاحظة</option></select>
+<input id="evTitle" type="text" placeholder="عنوان الحدث"><textarea id="evText" rows="3" placeholder="التفاصيل (اختياري)"></textarea>
+<label><input type="checkbox" id="evLink"> اربطه بالنقطة المدخلة حاليًا في الحاسبة</label>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button class="chip-btn" id="evAdd">إضافة حدث</button><button class="chip-btn" id="evCsv">تصدير الأحداث CSV</button></div>
+<div id="evBody"></div></div></div></section>
 
 </main>
 
@@ -1421,60 +1432,142 @@ $('apLegend').innerHTML = Object.keys(BELT_COLORS).filter(k => k !== 'All')
 $('inE').value = (653820).toFixed(2); $('inN').value = (823408).toFixed(2);
 (function(){
 const LS=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}},SV=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-let LOG=LS('ils_log',[]),CFG=LS('ils_cfg',{user:'',url:'',pw:''}),cur=null,timer=null,status='',busy=false;
+const $$=id=>document.getElementById(id),num=Number,toast=m=>{if(typeof showToast==='function')showToast(m)};
+let CFG=Object.assign({user:'',url:'',pw:'',mode:'manual',range:1,sp:0,se:0},LS('ils_cfg',{}));
+let P=new Map(),G=new Map(),EV=[],ready=false,busy=false,status='',timer=null,cur={id:null,key:''},draft={note:'',rev:false},shown=100,LV=null;
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const fd=t=>new Date(t).toLocaleString('en-GB',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
-const res=x=>x.state==='OK'?fmt2(Number(x.h))+' م':x.state==='FREE'?'الارتفاع المطلوب':x.state==='NOILS'?'بدون ILS':x.state==='OUTBELT'?'خارج الحزام':'—';
-const byNew=(a,b)=>String(b.ts).localeCompare(String(a.ts));
-const mk=(l,E,N)=>{const ok=l.state==='OK';return{id:'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),ts:new Date().toISOString(),user:CFG.user,E:+E.toFixed(3),N:+N.toFixed(3),belt:belt,ap:l.nearest||'',state:l.state,h:ok?+l.allowed.toFixed(3):'',dev:ok&&l.ctrl?l.ctrl.name:'',dist:ok?+l.distance.toFixed(2):'',ang:ok&&typeof l.angle==='number'?+l.angle.toFixed(3):'',note:'',synced:false}};
-const dupes=(E,N)=>LOG.filter(x=>x.id!==cur&&Math.abs(x.E-E)<=1&&Math.abs(x.N-N)<=1).sort(byNew);
-function stat(){const s=document.getElementById('lgStat');if(s)s.textContent=status}
-function autosave(l,E,N){
- const p=LOG.filter(x=>x.user===CFG.user).sort(byNew)[0];
- if(p&&Math.abs(p.E-E)<0.005&&Math.abs(p.N-N)<0.005&&p.belt===belt&&Date.now()-new Date(p.ts)<6e5){cur=p.id;return}
- const e=mk(l,E,N);LOG.push(e);cur=e.id;SV('ils_log',LOG);
- if(typeof showToast==='function')showToast('تم تسجيل الحساب ✓');
- sync();
-}
-window.logHook=function(l,E,N,keep){
- const box=document.getElementById('dupBox');if(!box)return;if(!keep)clearTimeout(timer);
- if(!(Number.isFinite(E)&&Number.isFinite(N)&&['OK','FREE','NOILS','OUTBELT'].includes(l.state))){box.innerHTML='';return}
- if(!CFG.user){box.innerHTML='<div class="dup warn">اكتب اسمك في «سجل الحسابات» علشان الحسابات تتسجل. <button class="chip-btn" id="goLog">فتح السجل</button></div>';document.getElementById('goLog').onclick=()=>showSection('log');return}
- const d=dupes(E,N);
- box.innerHTML=d.length?'<div class="dup warn"><b>⚠ الإحداثيات دي اتدخلت قبل كده ('+d.length+')</b>'+d.slice(0,3).map(x=>'<div>'+fd(x.ts)+' — '+esc(x.user)+' — '+res(x)+'</div>').join('')+(d.length>3?'<div>و '+(d.length-3)+' كمان في السجل</div>':'')+'</div>':'<div class="dup new">✓ إحداثيات جديدة — لسه ما اتدخلتش قبل كده</div>';
- if(!keep)timer=setTimeout(()=>autosave(l,E,N),2500);
-};
-async function sync(){
- if(busy||!CFG.url||!CFG.pw)return;
+const tsn=t=>{const n=typeof t==='number'?t:new Date(t).getTime();return isNaN(n)?0:n};
+const fd=t=>new Date(tsn(t)).toLocaleString('en-GB',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+const res=x=>x.state==='OK'?fmt2(num(x.h))+' م':x.state==='FREE'?'الارتفاع المطلوب':x.state==='NOILS'?'بدون ILS':x.state==='OUTBELT'?'خارج الحزام':'—';
+const tt=x=>x._t!==undefined?x._t:tsn(x.ts),byNew=(a,b)=>tt(b)-tt(a),nn=v=>v===''||v==null?'':num(v),live=x=>!num(x.del);
+const normP=o=>({id:String(o.id),ts:o.ts,user:o.user==null?'':String(o.user),E:num(o.E),N:num(o.N),belt:o.belt||'',ap:o.ap||'',state:o.state||'',h:nn(o.h),dev:o.dev||'',dist:nn(o.dist),ang:nn(o.ang),note:o.note==null?'':String(o.note),review:num(o.review)||0,del:num(o.del)||0,upd:num(o.upd)||tsn(o.ts)});
+const normE=o=>{let p=o.pts;if(typeof p==='string'){try{p=JSON.parse(p||'[]')}catch(e){p=[]}}return{id:String(o.id),ts:o.ts,user:o.user||'',type:o.type||'',title:o.title||'',text:o.text||'',pts:Array.isArray(p)?p:[],del:num(o.del)||0,upd:num(o.upd)||tsn(o.ts)}};
+// ---- IndexedDB ----
+const idb=new Promise((rs,rj)=>{const r=indexedDB.open('ils3',1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('pts',{keyPath:'id'});d.createObjectStore('evs',{keyPath:'id'})};r.onsuccess=()=>rs(r.result);r.onerror=()=>rj(r.error)});
+const put=(st,a)=>idb.then(d=>new Promise((rs,rj)=>{const t=d.transaction(st,'readwrite'),s=t.objectStore(st);a.forEach(x=>s.put(x));t.oncomplete=rs;t.onerror=()=>rj(t.error)}));
+const all=st=>idb.then(d=>new Promise((rs,rj)=>{const q=d.transaction(st).objectStore(st).getAll();q.onsuccess=()=>rs(q.result);q.onerror=()=>rj(q.error)}));
+// ---- الفهرس المكاني (بحث سريع عن النقط القريبة) ----
+const gk=(E,N)=>Math.floor(E/50)+','+Math.floor(N/50);
+function store(x){Object.defineProperty(x,'_t',{value:tsn(x.ts),enumerable:false,writable:true,configurable:true});if(!P.has(x.id)){const k=gk(x.E,x.N);if(!G.has(k))G.set(k,[]);G.get(k).push(x.id)}P.set(x.id,x)}
+function near(E,N){const r=CFG.range,cx=Math.floor(E/50),cy=Math.floor(N/50),o=[];
+ for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)(G.get((cx+i)+','+(cy+j))||[]).forEach(id=>{const x=P.get(id);if(x&&live(x)&&Math.abs(x.E-E)<=r&&Math.abs(x.N-N)<=r)o.push(x)});
+ return o.sort(byNew)}
+function mk(l,E,N,b,note,rev){const ok=l&&l.state==='OK',t=Date.now();return{id:'i'+t.toString(36)+Math.random().toString(36).slice(2,7),ts:new Date(t).toISOString(),user:CFG.user,E:+E.toFixed(3),N:+N.toFixed(3),belt:b,ap:l&&l.nearest||'',state:l?l.state:'',h:ok?+l.allowed.toFixed(3):'',dev:ok&&l.ctrl?l.ctrl.name:'',dist:ok?+l.distance.toFixed(2):'',ang:ok&&typeof l.angle==='number'?+l.angle.toFixed(3):'',note:note||'',review:rev?1:0,del:0,upd:t}}
+// ---- شريط التنبيه تحت النتيجة ----
+function evsFor(d){const ids=new Set(d.map(x=>x.id));return EV.filter(e=>!num(e.del)&&e.pts.some(i=>ids.has(i))).sort(byNew)}
+function banner(keep){const box=$$('dupBox');if(!box)return;
+ if(keep&&document.activeElement&&box.contains(document.activeElement))return;
+ const v=LV;if(!v||!v.ok){box.innerHTML='';return}
+ if(!ready){box.innerHTML='';return}
+ if(!CFG.user){box.innerHTML='<div class="dup warn">اكتب اسمك في «سجل الحسابات» علشان الحسابات تتسجل. <button class="chip-btn" id="goLog">فتح السجل</button></div>';return}
+ const key=v.E+'|'+v.N+'|'+belt,same=cur.id&&cur.key===key,d=near(v.E,v.N).filter(x=>!same||x.id!==cur.id),sv=same&&P.has(cur.id)&&live(P.get(cur.id));
+ let h='';
+ if(d.length){const rv=d.filter(x=>num(x.review)),ev=evsFor(d);
+  h+='<div class="dup warn"><b>⚠ الإحداثيات دي اتدخلت قبل كده ('+d.length+')</b>'+(rv.length?'<div class="rev">⚑ فيه نقطة محتاجة مراجعة</div>':'')+d.slice(0,3).map(x=>'<div>'+(num(x.review)?'⚑ ':'')+fd(x.ts)+' — '+esc(x.user)+' — '+res(x)+(x.note?'<br><small>📝 '+esc(x.note)+'</small>':'')+'</div>').join('')+(d.length>3?'<div>و '+(d.length-3)+' كمان في السجل</div>':'')+ev.slice(0,2).map(e=>'<div>📌 '+esc(e.type)+': '+esc(e.title)+'</div>').join('')+'</div>'}
+ else h+='<div class="dup new">✓ إحداثيات جديدة — لسه ما اتدخلتش قبل كده</div>';
+ if(sv)h+='<div class="dup new">✔ اتسجلت في السجل <button class="chip-btn" data-u="1">تراجع</button></div>';
+ else if(CFG.mode==='manual')h+='<div class="dup"><input id="dpNote" placeholder="ملاحظة (اختياري)" value="'+esc(draft.note)+'"><label><input type="checkbox" id="dpRev" '+(draft.rev?'checked':'')+'> ⚑ تحتاج مراجعة</label> <button class="chip-btn" id="dpSave">💾 حفظ في السجل</button></div>';
+ else h+='<div class="dup">⏱ هتتسجل تلقائيًا بعد ثانيتين ونص</div>';
+ box.innerHTML=h}
+window.logHook=function(l,E,N,keep){const ok=Number.isFinite(E)&&Number.isFinite(N)&&['OK','FREE','NOILS','OUTBELT'].includes(l.state);
+ LV={l,E,N,ok};if(!keep)clearTimeout(timer);banner(keep);
+ if(ok&&ready&&CFG.user&&CFG.mode==='auto'&&!keep)timer=setTimeout(()=>savePt(true),2500)};
+async function savePt(auto){const v=LV;if(!v||!v.ok||!CFG.user||!ready)return;const key=v.E+'|'+v.N+'|'+belt;
+ if(cur.id&&cur.key===key&&P.has(cur.id)&&live(P.get(cur.id)))return;
+ if(auto){const p=near(v.E,v.N).find(x=>x.user===CFG.user&&Math.abs(x.E-v.E)<0.005&&Math.abs(x.N-v.N)<0.005&&x.belt===belt&&Date.now()-tsn(x.ts)<6e5);if(p){cur={id:p.id,key};banner();return}}
+ const x=mk(v.l,v.E,v.N,belt,auto?'':draft.note,auto?0:draft.rev);store(x);cur={id:x.id,key};draft={note:'',rev:false};
+ try{await put('pts',[x])}catch(e){toast('تعذّر الحفظ على الجهاز');return}
+ toast('تم تسجيل الحساب ✓');banner();render();sync()}
+async function setDel(id,v){const x=P.get(id);if(!x)return;x.del=v;x.upd=Date.now();x.synced=0;await put('pts',[x]);render();banner();sync()}
+// ---- المزامنة (بتنزّل الجديد بس) ----
+const post=b=>fetch(CFG.url,{method:'POST',body:JSON.stringify(Object.assign({pw:CFG.pw},b))}).then(r=>r.json());
+async function merge(r){const np=[],ne=[];
+ (r.pts||[]).forEach(o=>{CFG.sp=Math.max(CFG.sp,num(o.sv)||0);const x=normP(o);if(!isFinite(x.E)||!isFinite(x.N))return;const old=P.get(x.id);if(old&&!old.synced&&old.upd>x.upd)return;x.synced=1;store(x);np.push(x)});
+ (r.evs||[]).forEach(o=>{CFG.se=Math.max(CFG.se,num(o.sv)||0);const x=normE(o),i=EV.findIndex(e=>e.id===x.id);if(i>=0&&!EV[i].synced&&EV[i].upd>x.upd)return;x.synced=1;if(i>=0)EV[i]=x;else EV.push(x);ne.push(x)});
+ if(np.length)await put('pts',np);if(ne.length)await put('evs',ne)}
+function stat(){const s=$$('lgStat');if(s)s.textContent=status}
+async function sync(){if(busy||!ready||!CFG.url||!CFG.pw)return;
  if(!navigator.onLine){status='أوفلاين — هيتزامن لما النت يرجع';stat();return}
  busy=true;status='جاري المزامنة…';stat();
- try{
-  const un=LOG.filter(x=>!x.synced);
-  if(un.length){const r=await(await fetch(CFG.url,{method:'POST',body:JSON.stringify({pw:CFG.pw,rows:un.map(({synced,...o})=>o)})})).json();if(!r.ok)throw new Error(r.err);un.forEach(x=>x.synced=true)}
-  const g=await(await fetch(CFG.url+(CFG.url.includes('?')?'&':'?')+'pw='+encodeURIComponent(CFG.pw))).json();if(!g.ok)throw new Error(g.err);
-  const ids=new Set(LOG.map(x=>x.id));g.rows.forEach(o=>{if(!ids.has(String(o.id)))LOG.push(Object.assign({},o,{id:String(o.id),E:+o.E,N:+o.N,synced:true}))});
-  SV('ils_log',LOG);status='تمت المزامنة '+fd(Date.now());
- }catch(e){SV('ils_log',LOG);status='فشلت المزامنة: '+(e.message==='pw'?'كلمة السر غلط':'تأكد من الرابط والنت')}
- busy=false;stat();
- if(document.getElementById('log').classList.contains('on'))logRender();
- const i=readInputs();if(last)logHook(last,i.E,i.N,true);
-}
-window.logRender=function(){
- const q=(document.getElementById('lgQ').value||'').trim().toLowerCase();
- const rows=LOG.slice().sort(byNew).filter(x=>!q||(x.user+' '+x.ap+' '+x.E+' '+x.N+' '+fd(x.ts)).toLowerCase().includes(q));
- document.getElementById('lgCount').textContent=LOG.length+' حساب · '+LOG.filter(x=>!x.synced).length+' لسه ما اتزامنش';stat();
- document.getElementById('logBody').innerHTML=rows.slice(0,200).map(x=>'<div class="stat lgi"><div><b>'+res(x)+'</b> <span class="muted">'+esc(x.ap)+' · '+esc(x.belt)+'</span></div><div class="ltr">E '+x.E+' · N '+x.N+'</div><div class="muted">'+fd(x.ts)+' — '+esc(x.user)+' '+(x.synced?'☁':'⏳')+'</div><button class="chip-btn" data-use="'+esc(x.id)+'">استخدم الإحداثيات</button></div>').join('')||'<p class="note">السجل فاضي.</p>';
-};
-const $$=id=>document.getElementById(id);
-$$('lgUser').value=CFG.user||'';$$('lgUrl').value=CFG.url||'';$$('lgPw').value=CFG.pw||'';
-$$('lgSave').onclick=()=>{CFG={user:$$('lgUser').value.trim(),url:$$('lgUrl').value.trim(),pw:$$('lgPw').value};SV('ils_cfg',CFG);status='تم حفظ الإعدادات';stat();sync();const i=readInputs();if(last)logHook(last,i.E,i.N)};
-$$('lgSync').onclick=sync;$$('lgQ').oninput=logRender;
-$$('logBody').onclick=e=>{const b=e.target.closest('[data-use]');if(!b)return;const x=LOG.find(y=>y.id===b.dataset.use);if(!x)return;$$('inE').value=x.E;$$('inN').value=x.N;autoBelt=false;setBelt(x.belt);showSection('calc');refresh()};
-$$('lgCsv').onclick=()=>{const H=['ts','user','E','N','belt','ap','state','h','dev','dist','ang'],c=s=>'"'+String(s==null?'':s).replace(/"/g,'""')+'"';
- const t='\ufeff'+H.join(',')+'\n'+LOG.slice().sort(byNew).map(x=>H.map(k=>c(x[k])).join(',')).join('\n');
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='ils_log_'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove()};
+ try{const sd=o=>{const c=Object.assign({},o);delete c.synced;return c};
+  for(const [st,list] of [['pts',[...P.values()]],['evs',EV]]){const un=list.filter(x=>!x.synced);
+   for(let i=0;i<un.length;i+=400){const ch=un.slice(i,i+400),r=await post({[st]:ch.map(sd)});if(!r.ok)throw new Error(r.err);ch.forEach(x=>x.synced=1);await put(st,ch)}}
+  for(let g=0;g<60;g++){const r=await(await fetch(CFG.url+(CFG.url.includes('?')?'&':'?')+'pw='+encodeURIComponent(CFG.pw)+'&sp='+CFG.sp+'&se='+CFG.se)).json();if(!r.ok)throw new Error(r.err);await merge(r);if(!r.ptsMore&&!r.evsMore)break}
+  SV('ils_cfg',CFG);status='تمت المزامنة '+fd(Date.now())}
+ catch(e){SV('ils_cfg',CFG);status='فشلت المزامنة: '+(e.message==='pw'?'كلمة السر غلط':'تأكد من الرابط والنت')}
+ busy=false;stat();render();banner(true)}
+// ---- شاشة السجل ----
+const SKc=new Map(),SK=x=>{let c=SKc.get(x.id);if(!c||c.u!==x.upd){const t=String(x.ts);c={u:x.upd,s:(x.user+' '+x.ap+' '+x.E+' '+x.N+' '+x.note+' '+t.slice(0,10)+' '+t.slice(8,10)+'/'+t.slice(5,7)+'/'+t.slice(0,4)).toLowerCase()};SKc.set(x.id,c)}return c.s};
+function render(){const el=$$('logBody');if(!el)return;
+ const q=($$('lgQ').value||'').trim().toLowerCase(),ro=$$('lgRev').checked;
+ let rows=[...P.values()].filter(live);const total=rows.length,pend=rows.filter(x=>!x.synced).length;
+ if(ro)rows=rows.filter(x=>num(x.review));
+ if(q)rows=rows.filter(x=>SK(x).includes(q));
+ rows.sort(byNew);$$('lgCount').textContent=total+' نقطة · '+pend+' لسه ما اتزامنتش'+(rows.length!==total?' · المعروض '+rows.length:'');stat();
+ el.innerHTML=rows.slice(0,shown).map(x=>'<div class="stat lgi"><div><b>'+(num(x.review)?'⚑ ':'')+res(x)+'</b> <span class="muted">'+esc(x.ap)+' · '+esc(x.belt)+'</span></div><div class="ltr">E '+x.E+' · N '+x.N+'</div><div class="muted">'+fd(x.ts)+' — '+esc(x.user)+' '+(x.synced?'☁':'⏳')+'</div>'+(x.note?'<div>📝 '+esc(x.note)+'</div>':'')+'<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="chip-btn" data-use="'+esc(x.id)+'">استخدم</button><button class="chip-btn" data-rev="'+esc(x.id)+'">'+(num(x.review)?'شيل ⚑':'⚑ مراجعة')+'</button><button class="chip-btn" data-note="'+esc(x.id)+'">📝</button><button class="chip-btn" data-del="'+esc(x.id)+'">🗑</button></div></div>').join('')||'<p class="note">مفيش نقط.</p>';
+ $$('lgMore').style.display=rows.length>shown?'':'none';
+ const ev=EV.filter(e=>!num(e.del)).sort(byNew);
+ $$('evBody').innerHTML=ev.map(e=>'<div class="stat lgi"><div><b>'+esc(e.type)+'</b> — '+esc(e.title)+'</div>'+(e.text?'<div>'+esc(e.text)+'</div>':'')+'<div class="muted">'+fd(e.ts)+' — '+esc(e.user)+' '+(e.synced?'☁':'⏳')+(e.pts.length?' · 🔗 '+e.pts.length+' نقطة':'')+'</div><button class="chip-btn" data-evdel="'+esc(e.id)+'">🗑</button></div>').join('')||'<p class="note">مفيش أحداث.</p>'}
+window.logRender=render;
+const dl=(n,t)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+t],{type:'text/csv'}));a.download=n;document.body.appendChild(a);a.click();a.remove()};
+const cell=(v,tx)=>{let s=String(v==null?'':v);if(tx&&/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
+function parseCsv(t){t=t.replace(/^\ufeff/,'');const f=t.split(/\r?\n/)[0],sep=f.includes('\t')?'\t':((f.match(/;/g)||[]).length>(f.match(/,/g)||[]).length?';':','),rows=[];let r=[],c='',q=false;
+ for(let i=0;i<t.length;i++){const ch=t[i];
+  if(q){if(ch==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}
+  else if(ch==='"')q=true;else if(ch===sep){r.push(c);c=''}
+  else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;r.push(c);c='';if(r.some(x=>x.trim()!==''))rows.push(r);r=[]}else c+=ch}
+ r.push(c);if(r.some(x=>x.trim()!==''))rows.push(r);return rows}
+const pnum=v=>{let s=String(v==null?'':v).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\s/g,'');if(!s)return NaN;if(!s.includes('.')&&(s.match(/,/g)||[]).length===1)s=s.replace(',','.');else s=s.replace(/,/g,'');return /^-?\d+(\.\d+)?$/.test(s)?+s:NaN};
+function pdate(v){v=String(v||'').trim();if(!v)return 0;let m=v.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})(?:[ T]+(\d{1,2}):(\d{2}))?/);if(m)return new Date(+m[3],+m[2]-1,+m[1],+(m[4]||0),+(m[5]||0)).getTime();return tsn(v)}
+async function importCsv(file){const rows=parseCsv(await file.text());if(rows.length<1){toast('الملف فاضي');return}
+ const hd=rows[0].map(x=>String(x).trim().toLowerCase()),isNum=hd.filter(x=>!isNaN(pnum(x))).length>=2;
+ const fi=re=>hd.findIndex(x=>re.test(x));let iE,iN,iB,iT,iU,iO,data;
+ if(isNum){iE=0;iN=1;iB=iT=iU=iO=-1;data=rows}
+ else{iE=fi(/^(e|east|easting|x)$|شرق/);iN=fi(/^(n|north|northing|y)$|شمال/);iB=fi(/belt|حزام/);iT=fi(/^(ts|date|time|datetime)$|تاريخ|وقت/);iU=fi(/user|مستخدم/);iO=fi(/note|ملاح/);data=rows.slice(1)}
+ if(iE<0||iN<0){toast('مش لاقي أعمدة Easting و Northing في الملف');return}
+ const B=['Red','Purple','Blue','Ext. Purple','All'],seen=new Set();
+ P.forEach(x=>{if(live(x))seen.add(Math.round(x.E*1000)+'|'+Math.round(x.N*1000)+'|'+x.belt+'|'+(String(x.user).startsWith('استيراد')?'-':Math.floor(tsn(x.ts)/6e4)))});
+ const add=[];let skip=0,bad=0;
+ for(const r of data){const E=pnum(r[iE]),N=pnum(r[iN]);if(!isFinite(E)||!isFinite(N)){bad++;continue}
+  const bb=iB>=0?B.find(b=>b.toLowerCase()===String(r[iB]).trim().toLowerCase())||'All':'All',t=iT>=0?pdate(r[iT]):0,u=iU>=0&&String(r[iU]).trim()?String(r[iU]).trim():'استيراد';
+  const key=Math.round(E*1000)+'|'+Math.round(N*1000)+'|'+bb+'|'+(t?Math.floor(t/6e4):'-');
+  if(seen.has(key)){skip++;continue}seen.add(key);
+  const l=calcILS(E,N,bb,DATA),x=mk(l,E,N,bb,iO>=0?String(r[iO]).trim():'',0);x.user=u;if(t){x.ts=new Date(t).toISOString();x.upd=t}x.synced=0;add.push(x)}
+ add.forEach(store);if(add.length)await put('pts',add);
+ status='استيراد: '+add.length+' نقطة جديدة · '+skip+' متكررة اتخطت · '+bad+' صف غير صالح';toast(status);render();banner();if(add.length)sync()}
+async function boot(){try{
+ const [a,b]=await Promise.all([all('pts'),all('evs')]);a.forEach(store);EV=b;
+ if(!P.size&&(CFG.sp||CFG.se)){CFG.sp=0;CFG.se=0}
+ const old=LS('ils_log',null);
+ if(Array.isArray(old)&&old.length){const m=old.filter(x=>x&&x.id&&!P.has(String(x.id))&&isFinite(num(x.E))).map(x=>Object.assign(normP(x),{synced:x.synced?1:0}));m.forEach(store);await put('pts',m);try{localStorage.setItem('ils_log_v2_backup',localStorage.getItem('ils_log'));localStorage.removeItem('ils_log')}catch(e){}}
+ ready=true;if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}
+ catch(e){status='التخزين المحلي مش متاح في المتصفح ده'}
+ render();banner();setTimeout(sync,1200)}
+// ---- ربط الأزرار ----
+$$('lgUser').value=CFG.user||'';$$('lgUrl').value=CFG.url||'';$$('lgPw').value=CFG.pw||'';$$('lgMode').value=CFG.mode;$$('lgRange').value=CFG.range;
+$$('lgSave').onclick=()=>{const u=$$('lgUrl').value.trim(),p=$$('lgPw').value;if(u!==CFG.url||p!==CFG.pw){CFG.sp=0;CFG.se=0}
+ CFG.user=$$('lgUser').value.trim();CFG.url=u;CFG.pw=p;CFG.mode=$$('lgMode').value;CFG.range=Math.min(50,Math.max(0.1,parseFloat($$('lgRange').value)||1));$$('lgRange').value=CFG.range;
+ SV('ils_cfg',CFG);status='تم حفظ الإعدادات';stat();banner();sync()};
+$$('lgSync').onclick=sync;let qt;$$('lgQ').oninput=()=>{clearTimeout(qt);qt=setTimeout(render,200)};$$('lgRev').onchange=render;$$('lgMore').onclick=()=>{shown+=100;render()};
 $$('logBtn').onclick=()=>showSection('log');
-window.addEventListener('online',sync);setTimeout(sync,1500);
+$$('lgCsv').onclick=()=>{const H=['ts','user','E','N','belt','ap','state','h','dev','dist','ang','note','review'],T=new Set(['user','ap','dev','note']);
+ dl('ils_log_'+new Date().toISOString().slice(0,10)+'.csv',H.join(',')+'\n'+[...P.values()].filter(live).sort(byNew).map(x=>H.map(k=>cell(x[k],T.has(k))).join(',')).join('\n'))};
+$$('evCsv').onclick=()=>{const H=['ts','user','type','title','text'];dl('ils_events_'+new Date().toISOString().slice(0,10)+'.csv',H.join(',')+'\n'+EV.filter(e=>!num(e.del)).sort(byNew).map(x=>H.map(k=>cell(x[k],k!=='ts')).join(',')).join('\n'))};
+$$('lgImp').onclick=()=>$$('lgFile').click();$$('lgFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)await importCsv(f)};
+$$('logBody').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.use){const x=P.get(d.use);if(!x)return;$$('inE').value=x.E;$$('inN').value=x.N;autoBelt=false;setBelt(x.belt);showSection('calc');refresh()}
+ else if(d.rev){const x=P.get(d.rev);x.review=num(x.review)?0:1;x.upd=Date.now();x.synced=0;await put('pts',[x]);render();banner();sync()}
+ else if(d.note){const x=P.get(d.note),n=prompt('الملاحظة:',x.note||'');if(n===null)return;x.note=n.trim();x.upd=Date.now();x.synced=0;await put('pts',[x]);render();banner();sync()}
+ else if(d.del){if(confirm('حذف النقطة دي من السجل؟ (هتتشال من كل الأجهزة بعد المزامنة)'))await setDel(d.del,1)}};
+$$('evAdd').onclick=async()=>{const t=$$('evTitle').value.trim();if(!t){toast('اكتب عنوان الحدث');return}if(!CFG.user){toast('اكتب اسمك الأول');return}
+ const pl=$$('evLink').checked&&LV&&LV.ok?near(LV.E,LV.N).map(x=>x.id):[],now=Date.now();
+ const e={id:'e'+now.toString(36)+Math.random().toString(36).slice(2,6),ts:new Date(now).toISOString(),user:CFG.user,type:$$('evType').value,title:t,text:$$('evText').value.trim(),pts:pl,del:0,upd:now,synced:0};
+ EV.push(e);await put('evs',[e]);$$('evTitle').value='';$$('evText').value='';$$('evLink').checked=false;toast('تم تسجيل الحدث ✓');render();banner();sync()};
+$$('evBody').onclick=async e=>{const b=e.target.closest('[data-evdel]');if(!b||!confirm('حذف الحدث ده؟'))return;const x=EV.find(y=>y.id===b.dataset.evdel);if(!x)return;x.del=1;x.upd=Date.now();x.synced=0;await put('evs',[x]);render();banner();sync()};
+$$('dupBox').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.id==='dpSave')savePt(false);else if(b.id==='goLog')showSection('log');else if(b.dataset.u&&cur.id){const id=cur.id;cur={id:null,key:''};setDel(id,1)}});
+['input','change'].forEach(t=>$$('dupBox').addEventListener(t,e=>{if(e.target.id==='dpNote')draft.note=e.target.value;if(e.target.id==='dpRev')draft.rev=e.target.checked}));
+window.addEventListener('online',sync);boot();
 })();
 
 refresh();
