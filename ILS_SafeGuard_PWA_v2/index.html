@@ -388,6 +388,7 @@ tr.grp td:first-child{border-right:2px solid var(--gf)}
 tr.grp td:last-child{border-left:2px solid var(--gf)}
 .dup{margin:12px 0 0;padding:12px 14px;border-radius:14px;font-size:.9rem;text-align:right}.dup.warn{background:var(--sensbg);border:1px solid var(--sens)}.dup.new{background:var(--okbg);border:1px solid var(--ok)}.dup div{margin-top:4px}.dup .rev{color:#e11d48;font-weight:700}
 .dup input[type=text],.dup input:not([type]){width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);margin-bottom:8px}.dup label{display:inline-block;margin:0 6px 8px 0}
+.sl{margin:10px 4px 0;font-size:.85rem;text-align:center}.sl.warn{color:#f59e0b}
 .lgi{margin-bottom:10px;display:flex;flex-direction:column;gap:4px;align-items:flex-start}.muted{color:var(--muted);font-size:.85rem}
 .lgf input,.lgf select,.lgf textarea{width:100%;padding:11px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--text);margin:4px 0 10px;font:inherit}.lgf input[type=checkbox]{width:auto;margin:0 6px}.lgf input[type=file]{display:none}
 </style>
@@ -458,6 +459,7 @@ tr.grp td:last-child{border-left:2px solid var(--gf)}
       <div class="unit" id="heroUnit">متر</div>
       <div><span class="msg" id="heroMsg">أدخل الإحداثيات</span></div>
     </div>
+    <div id="syncLine" class="muted sl"></div>
     <div id="dupBox"></div>
 
     <!-- 2) الإحداثيات: East فوق و North تحت -->
@@ -561,6 +563,7 @@ tr.grp td:last-child{border-left:2px solid var(--gf)}
 <label class="cl">وضع الحفظ</label><select id="lgMode"><option value="manual">يدوي — أنا أضغط حفظ لما أحتاج</option><option value="auto">تلقائي بعد ثانيتين ونص</option></select>
 <label class="cl">نطاق تنبيه التكرار (متر، من 0.1 لـ 50)</label><input id="lgRange" type="number" min="0.1" max="50" step="0.1" dir="ltr">
 <div class="row"><button class="chip-btn" id="lgSave">حفظ الإعدادات</button><button class="chip-btn" id="lgSync">مزامنة الآن</button></div>
+<button class="chip-btn" id="lgInv" style="margin-top:10px">📨 دعوة شخص (واتساب)</button><p class="muted">رابط الدعوة فيه كلمة السر — ابعته لشخص موثوق في محادثة خاصة.</p>
 <p class="muted" id="lgStat"></p></div>
 <div class="card lgf"><h3>النقط المسجلة</h3><p class="muted" id="lgCount"></p>
 <input id="lgQ" type="search" placeholder="بحث بالاسم أو المطار أو الإحداثيات أو الملاحظة"><label><input type="checkbox" id="lgRev"> المراجعة بس ⚑</label>
@@ -1455,7 +1458,7 @@ function near(E,N){const r=CFG.range,cx=Math.floor(E/50),cy=Math.floor(N/50),o=[
 function mk(l,E,N,b,note,rev){const ok=l&&l.state==='OK',t=Date.now();return{id:'i'+t.toString(36)+Math.random().toString(36).slice(2,7),ts:new Date(t).toISOString(),user:CFG.user,E:+E.toFixed(3),N:+N.toFixed(3),belt:b,ap:l&&l.nearest||'',state:l?l.state:'',h:ok?+l.allowed.toFixed(3):'',dev:ok&&l.ctrl?l.ctrl.name:'',dist:ok?+l.distance.toFixed(2):'',ang:ok&&typeof l.angle==='number'?+l.angle.toFixed(3):'',note:note||'',review:rev?1:0,del:0,upd:t}}
 // ---- شريط التنبيه تحت النتيجة ----
 function evsFor(d){const ids=new Set(d.map(x=>x.id));return EV.filter(e=>!num(e.del)&&e.pts.some(i=>ids.has(i))).sort(byNew)}
-function banner(keep){const box=$$('dupBox');if(!box)return;
+function banner(keep){sline();const box=$$('dupBox');if(!box)return;
  if(keep&&document.activeElement&&box.contains(document.activeElement))return;
  const v=LV;if(!v||!v.ok){box.innerHTML='';return}
  if(!ready){box.innerHTML='';return}
@@ -1468,6 +1471,7 @@ function banner(keep){const box=$$('dupBox');if(!box)return;
  if(sv)h+='<div class="dup new">✔ اتسجلت في السجل <button class="chip-btn" data-u="1">تراجع</button></div>';
  else if(CFG.mode==='manual')h+='<div class="dup"><input id="dpNote" placeholder="ملاحظة (اختياري)" value="'+esc(draft.note)+'"><label><input type="checkbox" id="dpRev" '+(draft.rev?'checked':'')+'> ⚑ تحتاج مراجعة</label> <button class="chip-btn" id="dpSave">💾 حفظ في السجل</button></div>';
  else h+='<div class="dup">⏱ هتتسجل تلقائيًا بعد ثانيتين ونص</div>';
+ h+='<div style="margin-top:8px"><button class="chip-btn" id="dpWa">📤 إرسال على واتساب</button></div>';
  box.innerHTML=h}
 window.logHook=function(l,E,N,keep){const ok=Number.isFinite(E)&&Number.isFinite(N)&&['OK','FREE','NOILS','OUTBELT'].includes(l.state);
  LV={l,E,N,ok};if(!keep)clearTimeout(timer);banner(keep);
@@ -1484,18 +1488,33 @@ const post=b=>fetch(CFG.url,{method:'POST',body:JSON.stringify(Object.assign({pw
 async function merge(r){const np=[],ne=[];
  (r.pts||[]).forEach(o=>{CFG.sp=Math.max(CFG.sp,num(o.sv)||0);const x=normP(o);if(!isFinite(x.E)||!isFinite(x.N))return;const old=P.get(x.id);if(old&&!old.synced&&old.upd>x.upd)return;x.synced=1;store(x);np.push(x)});
  (r.evs||[]).forEach(o=>{CFG.se=Math.max(CFG.se,num(o.sv)||0);const x=normE(o),i=EV.findIndex(e=>e.id===x.id);if(i>=0&&!EV[i].synced&&EV[i].upd>x.upd)return;x.synced=1;if(i>=0)EV[i]=x;else EV.push(x);ne.push(x)});
- if(np.length)await put('pts',np);if(ne.length)await put('evs',ne)}
+ if(np.length)await put('pts',np);if(ne.length)await put('evs',ne);return np.length+ne.length}
+const logOn=()=>$$('log').classList.contains('on');
+function sline(){const el=$$('syncLine');if(!el)return;
+ if(!CFG.url||!CFG.pw){el.className='muted sl warn';el.textContent='⚠ السجل المشترك مش مفعّل — افتح Log';return}
+ const pend=[...P.values()].filter(x=>!x.synced).length+EV.filter(x=>!x.synced).length,m=CFG.ls?Math.floor((Date.now()-CFG.ls)/6e4):-1,old=m<0||m>60;
+ const t=m<0?'لسه ما اتزامنش':'آخر مزامنة: '+(m<1?'دلوقتي':m<60?'من '+m+' دقيقة':m<1440?'من '+Math.floor(m/60)+' ساعة':'من '+Math.floor(m/1440)+' يوم');
+ el.className='muted sl'+(old||pend||!navigator.onLine?' warn':'');el.textContent=(old?'⚠ ':'☁ ')+t+(pend?' · ⏳ '+pend+' لسه ما اترفعتش':'')+(navigator.onLine?'':' · أوفلاين')}
 function stat(){const s=$$('lgStat');if(s)s.textContent=status}
 async function sync(){if(busy||!ready||!CFG.url||!CFG.pw)return;
  if(!navigator.onLine){status='أوفلاين — هيتزامن لما النت يرجع';stat();return}
- busy=true;status='جاري المزامنة…';stat();
+ busy=true;status='جاري المزامنة…';stat();let changed=0;
  try{const sd=o=>{const c=Object.assign({},o);delete c.synced;return c};
   for(const [st,list] of [['pts',[...P.values()]],['evs',EV]]){const un=list.filter(x=>!x.synced);
    for(let i=0;i<un.length;i+=400){const ch=un.slice(i,i+400),r=await post({[st]:ch.map(sd)});if(!r.ok)throw new Error(r.err);ch.forEach(x=>x.synced=1);await put(st,ch)}}
-  for(let g=0;g<60;g++){const r=await(await fetch(CFG.url+(CFG.url.includes('?')?'&':'?')+'pw='+encodeURIComponent(CFG.pw)+'&sp='+CFG.sp+'&se='+CFG.se)).json();if(!r.ok)throw new Error(r.err);await merge(r);if(!r.ptsMore&&!r.evsMore)break}
-  SV('ils_cfg',CFG);status='تمت المزامنة '+fd(Date.now())}
+  for(let g=0;g<60;g++){const r=await(await fetch(CFG.url+(CFG.url.includes('?')?'&':'?')+'pw='+encodeURIComponent(CFG.pw)+'&sp='+CFG.sp+'&se='+CFG.se)).json();if(!r.ok)throw new Error(r.err);changed+=await merge(r);if(!r.ptsMore&&!r.evsMore)break}
+  CFG.ls=Date.now();SV('ils_cfg',CFG);status='تمت المزامنة '+fd(Date.now())}
  catch(e){SV('ils_cfg',CFG);status='فشلت المزامنة: '+(e.message==='pw'?'كلمة السر غلط':'تأكد من الرابط والنت')}
- busy=false;stat();render();banner(true)}
+ busy=false;stat();if(changed||logOn())render();banner(true)}
+// ---- واتساب ----
+const base=()=>location.origin+location.pathname;
+function waText(o){const L=['📍 نقطة من ILS SafeGuard','الإحداثيات: E '+o.E+' — N '+o.N,'المطار: '+(o.ap||'—')+' | الحزام: '+o.belt];
+ L.push(o.state==='OK'?'أقصى ارتفاع مسموح: '+fmt2(num(o.h))+' م':o.state==='FREE'?'النتيجة: الارتفاع المطلوب':o.state==='NOILS'?'النتيجة: مفيش بيانات ILS للمطار ده':o.state==='OUTBELT'?'النتيجة: خارج الحزام':'النتيجة: —');
+ if(o.state==='OK'&&o.dev)L.push('الجهاز المؤثر: '+o.dev+' — '+(num(o.dist)/1000).toFixed(2)+' كم');
+ if(num(o.review))L.push('⚑ تحتاج مراجعة');if(o.note)L.push('ملاحظة: '+o.note);if(o.user)L.push('سجّلها: '+o.user+' — '+fd(o.ts));
+ L.push('افتحها في التطبيق: '+base()+'#p='+o.E+','+o.N+','+encodeURIComponent(o.belt));return L.join('\n')}
+const evText=e=>'📌 '+e.type+': '+e.title+(e.text?'\n'+e.text:'')+'\nسجّله: '+e.user+' — '+fd(e.ts);
+const wa=t=>window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank');
 // ---- شاشة السجل ----
 const SKc=new Map(),SK=x=>{let c=SKc.get(x.id);if(!c||c.u!==x.upd){const t=String(x.ts);c={u:x.upd,s:(x.user+' '+x.ap+' '+x.E+' '+x.N+' '+x.note+' '+t.slice(0,10)+' '+t.slice(8,10)+'/'+t.slice(5,7)+'/'+t.slice(0,4)).toLowerCase()};SKc.set(x.id,c)}return c.s};
 function render(){const el=$$('logBody');if(!el)return;
@@ -1504,10 +1523,10 @@ function render(){const el=$$('logBody');if(!el)return;
  if(ro)rows=rows.filter(x=>num(x.review));
  if(q)rows=rows.filter(x=>SK(x).includes(q));
  rows.sort(byNew);$$('lgCount').textContent=total+' نقطة · '+pend+' لسه ما اتزامنتش'+(rows.length!==total?' · المعروض '+rows.length:'');stat();
- el.innerHTML=rows.slice(0,shown).map(x=>'<div class="stat lgi"><div><b>'+(num(x.review)?'⚑ ':'')+res(x)+'</b> <span class="muted">'+esc(x.ap)+' · '+esc(x.belt)+'</span></div><div class="ltr">E '+x.E+' · N '+x.N+'</div><div class="muted">'+fd(x.ts)+' — '+esc(x.user)+' '+(x.synced?'☁':'⏳')+'</div>'+(x.note?'<div>📝 '+esc(x.note)+'</div>':'')+'<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="chip-btn" data-use="'+esc(x.id)+'">استخدم</button><button class="chip-btn" data-rev="'+esc(x.id)+'">'+(num(x.review)?'شيل ⚑':'⚑ مراجعة')+'</button><button class="chip-btn" data-note="'+esc(x.id)+'">📝</button><button class="chip-btn" data-del="'+esc(x.id)+'">🗑</button></div></div>').join('')||'<p class="note">مفيش نقط.</p>';
+ el.innerHTML=rows.slice(0,shown).map(x=>'<div class="stat lgi"><div><b>'+(num(x.review)?'⚑ ':'')+res(x)+'</b> <span class="muted">'+esc(x.ap)+' · '+esc(x.belt)+'</span></div><div class="ltr">E '+x.E+' · N '+x.N+'</div><div class="muted">'+fd(x.ts)+' — '+esc(x.user)+' '+(x.synced?'☁':'⏳')+'</div>'+(x.note?'<div>📝 '+esc(x.note)+'</div>':'')+'<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="chip-btn" data-use="'+esc(x.id)+'">استخدم</button><button class="chip-btn" data-rev="'+esc(x.id)+'">'+(num(x.review)?'شيل ⚑':'⚑ مراجعة')+'</button><button class="chip-btn" data-note="'+esc(x.id)+'">📝</button><button class="chip-btn" data-wa="'+esc(x.id)+'">📤</button><button class="chip-btn" data-del="'+esc(x.id)+'">🗑</button></div></div>').join('')||'<p class="note">مفيش نقط.</p>';
  $$('lgMore').style.display=rows.length>shown?'':'none';
  const ev=EV.filter(e=>!num(e.del)).sort(byNew);
- $$('evBody').innerHTML=ev.map(e=>'<div class="stat lgi"><div><b>'+esc(e.type)+'</b> — '+esc(e.title)+'</div>'+(e.text?'<div>'+esc(e.text)+'</div>':'')+'<div class="muted">'+fd(e.ts)+' — '+esc(e.user)+' '+(e.synced?'☁':'⏳')+(e.pts.length?' · 🔗 '+e.pts.length+' نقطة':'')+'</div><button class="chip-btn" data-evdel="'+esc(e.id)+'">🗑</button></div>').join('')||'<p class="note">مفيش أحداث.</p>'}
+ $$('evBody').innerHTML=ev.map(e=>'<div class="stat lgi"><div><b>'+esc(e.type)+'</b> — '+esc(e.title)+'</div>'+(e.text?'<div>'+esc(e.text)+'</div>':'')+'<div class="muted">'+fd(e.ts)+' — '+esc(e.user)+' '+(e.synced?'☁':'⏳')+(e.pts.length?' · 🔗 '+e.pts.length+' نقطة':'')+'</div><div style="display:flex;gap:6px"><button class="chip-btn" data-evwa="'+esc(e.id)+'">📤</button><button class="chip-btn" data-evdel="'+esc(e.id)+'">🗑</button></div></div>').join('')||'<p class="note">مفيش أحداث.</p>'}
 window.logRender=render;
 const dl=(n,t)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+t],{type:'text/csv'}));a.download=n;document.body.appendChild(a);a.click();a.remove()};
 const cell=(v,tx)=>{let s=String(v==null?'':v);if(tx&&/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
@@ -1558,16 +1577,35 @@ $$('logBody').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
  if(d.use){const x=P.get(d.use);if(!x)return;$$('inE').value=x.E;$$('inN').value=x.N;autoBelt=false;setBelt(x.belt);showSection('calc');refresh()}
  else if(d.rev){const x=P.get(d.rev);x.review=num(x.review)?0:1;x.upd=Date.now();x.synced=0;await put('pts',[x]);render();banner();sync()}
  else if(d.note){const x=P.get(d.note),n=prompt('الملاحظة:',x.note||'');if(n===null)return;x.note=n.trim();x.upd=Date.now();x.synced=0;await put('pts',[x]);render();banner();sync()}
+ else if(d.wa){const x=P.get(d.wa);if(x)wa(waText(x))}
  else if(d.del){if(confirm('حذف النقطة دي من السجل؟ (هتتشال من كل الأجهزة بعد المزامنة)'))await setDel(d.del,1)}};
 $$('evAdd').onclick=async()=>{const t=$$('evTitle').value.trim();if(!t){toast('اكتب عنوان الحدث');return}if(!CFG.user){toast('اكتب اسمك الأول');return}
  const pl=$$('evLink').checked&&LV&&LV.ok?near(LV.E,LV.N).map(x=>x.id):[],now=Date.now();
  const e={id:'e'+now.toString(36)+Math.random().toString(36).slice(2,6),ts:new Date(now).toISOString(),user:CFG.user,type:$$('evType').value,title:t,text:$$('evText').value.trim(),pts:pl,del:0,upd:now,synced:0};
  EV.push(e);await put('evs',[e]);$$('evTitle').value='';$$('evText').value='';$$('evLink').checked=false;toast('تم تسجيل الحدث ✓');render();banner();sync()};
-$$('evBody').onclick=async e=>{const b=e.target.closest('[data-evdel]');if(!b||!confirm('حذف الحدث ده؟'))return;const x=EV.find(y=>y.id===b.dataset.evdel);if(!x)return;x.del=1;x.upd=Date.now();x.synced=0;await put('evs',[x]);render();banner();sync()};
+$$('evBody').onclick=async e=>{const w=e.target.closest('[data-evwa]');if(w){const x=EV.find(y=>y.id===w.dataset.evwa);if(x)wa(evText(x));return}const b=e.target.closest('[data-evdel]');if(!b||!confirm('حذف الحدث ده؟'))return;const x=EV.find(y=>y.id===b.dataset.evdel);if(!x)return;x.del=1;x.upd=Date.now();x.synced=0;await put('evs',[x]);render();banner();sync()};
 $$('dupBox').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
- if(b.id==='dpSave')savePt(false);else if(b.id==='goLog')showSection('log');else if(b.dataset.u&&cur.id){const id=cur.id;cur={id:null,key:''};setDel(id,1)}});
+ if(b.id==='dpWa'){const v=LV;if(!v||!v.ok)return;const sv=cur.id&&cur.key===v.E+'|'+v.N+'|'+belt&&P.get(cur.id)&&live(P.get(cur.id));wa(waText(sv?P.get(cur.id):mk(v.l,v.E,v.N,belt,draft.note,draft.rev)))}
+ else if(b.id==='dpSave')savePt(false);else if(b.id==='goLog')showSection('log');else if(b.dataset.u&&cur.id){const id=cur.id;cur={id:null,key:''};setDel(id,1)}});
 ['input','change'].forEach(t=>$$('dupBox').addEventListener(t,e=>{if(e.target.id==='dpNote')draft.note=e.target.value;if(e.target.id==='dpRev')draft.rev=e.target.checked}));
-window.addEventListener('online',sync);boot();
+const b64=s=>btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+$$('lgInv').onclick=async()=>{if(!CFG.url||!CFG.pw){toast('فعّل السجل الأول (الرابط وكلمة السر) واضغط حفظ');return}
+ const text='انضم لسجل ILS SafeGuard 👇\nافتح الرابط، وبعدها اكتب اسمك في Log واضغط حفظ الإعدادات:\n'+base()+'#join='+b64(JSON.stringify({u:CFG.url,p:CFG.pw}))+'\n(الرابط فيه كلمة السر، متبعتوش لحد تاني)';
+ if(navigator.share){try{await navigator.share({text});return}catch(e){if(e.name==='AbortError')return}}wa(text)};
+function hashCmd(){const h=location.hash;if(!h||h.length<3)return;let m;
+ if(m=h.match(/^#join=([\w-]+)$/)){history.replaceState(null,'',location.pathname+location.search);
+  try{const o=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')))));
+   if(!o||typeof o.u!=='string'||!o.p||!/^https:\/\/script\.google\.com\/(?:a\/macros\/[\w.-]+\/|macros\/)s\/[\w-]+\/exec$/.test(o.u)){toast('رابط الدعوة غير صالح');return}
+   if(!confirm('تفعيل ربط السجل المشترك على الجهاز ده؟'))return;
+   CFG.url=o.u;CFG.pw=String(o.p);CFG.sp=0;CFG.se=0;SV('ils_cfg',CFG);$$('lgUrl').value=CFG.url;$$('lgPw').value=CFG.pw;showSection('log');toast('اتفعّل الربط — اكتب اسمك واضغط حفظ الإعدادات');$$('lgUser').focus();banner()}
+  catch(e){toast('رابط الدعوة غير صالح')}return}
+ if(m=h.match(/^#p=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:,([\w.%+-]+))?$/)){history.replaceState(null,'',location.pathname+location.search);
+  $$('inE').value=m[1];$$('inN').value=m[2];if(m[3]){const b=decodeURIComponent(m[3]);if(['Red','Purple','Blue','Ext. Purple','All'].includes(b)){autoBelt=false;setBelt(b)}}showSection('calc');refresh()}}
+window.addEventListener('hashchange',hashCmd);setTimeout(hashCmd,0);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+window.addEventListener('offline',sline);window.addEventListener('online',()=>{sline();sync()});
+setInterval(()=>{if(!document.hidden&&navigator.onLine)sync();else sline()},60000);
+boot();
 })();
 
 refresh();
